@@ -141,6 +141,7 @@ test('hf-mirror.lpx (Loon 3.5.1+ v2 plugin)', async (t) => {
   await t.test('uses standard Loon v2 sections without legacy [URL Rewrite]', () => {
     assert.ok(sections.Argument, 'Missing [Argument] section');
     assert.ok(sections.Rule, 'Missing [Rule] section');
+    assert.ok(sections.Host, 'Missing [Host] section');
     assert.ok(sections.Rewrite, 'Missing [Rewrite] section');
     assert.ok(sections.Mitm, 'Missing [Mitm] section');
     assert.equal(sections['URL Rewrite'], undefined, 'Must use [Rewrite], not [URL Rewrite]');
@@ -156,6 +157,30 @@ test('hf-mirror.lpx (Loon 3.5.1+ v2 plugin)', async (t) => {
     assert.ok(
       sections.Rule.some((r) => /^DOMAIN-SUFFIX,\s*hf-mirror\.com,\s*DIRECT$/.test(r)),
       'Expected DOMAIN-SUFFIX, hf-mirror.com, DIRECT in [Rule]'
+    );
+  });
+
+  await t.test('pins Cloudflare-backed hf-mirror CDN hosts to optimized IP in [Host]', () => {
+    const hostMap = Object.fromEntries(
+      sections.Host.map((line) => {
+        const [k, v] = line.split('=').map((s) => s.trim());
+        return [k, v];
+      })
+    );
+    const cfDomains = [
+      'cas-bridge.xethub.hf-mirror.com',
+      'cdn-lfs.hf-mirror.com',
+      'cdn-lfs-us-1.hf-mirror.com',
+      'cdn-lfs-eu-1.hf-mirror.com',
+    ];
+    for (const domain of cfDomains) {
+      assert.match(hostMap[domain] ?? '', /^\d{1,3}(\.\d{1,3}){3}$/, `Missing IPv4 [Host] mapping for ${domain}`);
+    }
+    assert.equal(hostMap['hf-mirror.com'], undefined, 'Must not pin non-CF hf-mirror.com to CF IP');
+    assert.equal(
+      hostMap['cas-server.xethub.hf-mirror.com'],
+      undefined,
+      'Must not pin non-CF cas-server.xethub.hf-mirror.com to CF IP'
     );
   });
 

@@ -21,6 +21,7 @@
   - `mode`：支持 `307`（默认，严格保留 GET/HEAD/POST 方法）、`replace`（透明 URL 替换，适合需保留跨域名 `Authorization` 请求头的私有仓库场景）、`302`（临时重定向）。
   - `mirror`：自定义镜像地址，默认 `https://hf-mirror.com`。
 - **覆盖 XetHub / LFS 大文件存储节点**：将 `cas-bridge.xethub.hf.co`、`cas-server.xethub.hf.co`、`cdn-lfs*.hf.co`、`cdn-lfs*.huggingface.co` 一并重定向到对应的 `*.hf-mirror.com` 镜像反代节点，避免下载权重时回落到官方 `hf.co`。
+- **Cloudflare 优选 IP（`[Host]`）**：对走 Cloudflare 的 `cas-bridge.xethub.hf-mirror.com` 与 `cdn-lfs*.hf-mirror.com` 绑定高速 CF 节点 IP（`104.19.240.93`），避开默认 DNS 绕道欧洲节点的慢速线路（不误绑非 CF 域名 `hf-mirror.com` 和 `cas-server.xethub.hf-mirror.com`）。
 - **零大文件 MitM 损耗**：仅对源站及源存储域名做一次 307 跳转，不对 `*.hf-mirror.com` 开启 MitM，实际 GB 级模型数据流全部直连且无解密开销。
 
 ## 使用方法

@@ -16,6 +16,14 @@ mirror = input, "https://hf-mirror.com", type=string, tag=镜像地址, desc=自
 [Rule]
 DOMAIN-SUFFIX, hf-mirror.com, DIRECT
 
+[Host]
+# 将走 Cloudflare 的 hf-mirror 大文件下载节点指定到本机实测高速 CF 节点（避免默认绕道法兰克福）
+# 注意：hf-mirror.com 和 cas-server.xethub.hf-mirror.com 不在 Cloudflare 上，切勿指定 CF IP
+cas-bridge.xethub.hf-mirror.com = 104.19.240.93
+cdn-lfs.hf-mirror.com = 104.19.240.93
+cdn-lfs-us-1.hf-mirror.com = 104.19.240.93
+cdn-lfs-eu-1.hf-mirror.com = 104.19.240.93
+
 [Rewrite]
 # 主站与 API 重定向
 request if ${mode} == "307" && ${url} ~= /^https?:\/\/(?:www\.)?(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i then redirect(307, "${mirror}")

@@ -9,6 +9,12 @@
 [Rule]
 DOMAIN-SUFFIX, hf-mirror.com, DIRECT
 
+[Host]
+cas-bridge.xethub.hf-mirror.com = 104.19.240.93
+cdn-lfs.hf-mirror.com = 104.19.240.93
+cdn-lfs-us-1.hf-mirror.com = 104.19.240.93
+cdn-lfs-eu-1.hf-mirror.com = 104.19.240.93
+
 [Rewrite]
 ^https?:\/\/(?:www\.)?(?:huggingface\.co|hf\.co)(?=\/|\?|$) 307 https://hf-mirror.com
 ^https?:\/\/(cas-bridge\.xethub|cas-server\.xethub|cdn-lfs(?:-(?:us|eu)-1)?)\.(?:huggingface\.co|hf\.co)(?=\/|\?|$) 307 https://$1.hf-mirror.com
