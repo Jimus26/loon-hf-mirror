@@ -11,11 +11,11 @@ DOMAIN-SUFFIX, hf-mirror.com, DIRECT
 DOMAIN, search.lmstudio.ai, DIRECT
 
 [Host]
-cas-bridge.xethub.hf-mirror.com = 104.19.240.93
-cdn-lfs.hf-mirror.com = 104.19.240.93
-cdn-lfs-us-1.hf-mirror.com = 104.19.240.93
-cdn-lfs-eu-1.hf-mirror.com = 104.19.240.93
-search.lmstudio.ai = 104.19.240.93
+cas-bridge.xethub.hf-mirror.com = 104.18.20.226
+cdn-lfs.hf-mirror.com = 104.18.20.226
+cdn-lfs-us-1.hf-mirror.com = 104.18.20.226
+cdn-lfs-eu-1.hf-mirror.com = 104.18.20.226
+search.lmstudio.ai = 104.18.20.226
 
 [Rewrite]
 ^https?:\/\/(?:www\.)?(?:huggingface\.co|hf\.co)(?=\/|\?|$) 307 https://hf-mirror.com

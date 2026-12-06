@@ -20,11 +20,11 @@ DOMAIN, search.lmstudio.ai, DIRECT
 [Host]
 # 将走 Cloudflare 的 hf-mirror 大文件下载节点及 LM Studio 代理域名指定到高速 CF 节点（避免默认绕道法兰克福）
 # 注意：hf-mirror.com 和 cas-server.xethub.hf-mirror.com 不在 Cloudflare 上，切勿指定 CF IP
-cas-bridge.xethub.hf-mirror.com = 104.19.240.93
-cdn-lfs.hf-mirror.com = 104.19.240.93
-cdn-lfs-us-1.hf-mirror.com = 104.19.240.93
-cdn-lfs-eu-1.hf-mirror.com = 104.19.240.93
-search.lmstudio.ai = 104.19.240.93
+cas-bridge.xethub.hf-mirror.com = 104.18.20.226
+cdn-lfs.hf-mirror.com = 104.18.20.226
+cdn-lfs-us-1.hf-mirror.com = 104.18.20.226
+cdn-lfs-eu-1.hf-mirror.com = 104.18.20.226
+search.lmstudio.ai = 104.18.20.226
 
 [Rewrite]
 # 主站与 API 重定向
