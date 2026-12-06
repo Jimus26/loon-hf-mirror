@@ -1,5 +1,5 @@
 #!name = HuggingFace 镜像加速 (hf-mirror)
-#!desc = 将 huggingface.co / hf.co 及其 XetHub/LFS 下载节点重定向至 hf-mirror.com 镜像站，并使 *.hf-mirror.com 走直连以加速模型下载。需在 Loon 中开启 MitM。
+#!desc = 将 huggingface.co / hf.co 及其 XetHub/LFS 下载节点重定向至 hf-mirror.com 镜像站，通过 [Host] 优选 Cloudflare IP 加速大文件与 LM Studio 代理直连下载。
 #!author = Jimus26
 #!homepage = https://github.com/Jimus26/loon-hf-mirror
 #!icon = https://hf-mirror.com/front/assets/huggingface_logo-noborder.svg
@@ -15,14 +15,16 @@ mirror = input, "https://hf-mirror.com", type=string, tag=镜像地址, desc=自
 
 [Rule]
 DOMAIN-SUFFIX, hf-mirror.com, DIRECT
+DOMAIN, search.lmstudio.ai, DIRECT
 
 [Host]
-# 将走 Cloudflare 的 hf-mirror 大文件下载节点指定到本机实测高速 CF 节点（避免默认绕道法兰克福）
+# 将走 Cloudflare 的 hf-mirror 大文件下载节点及 LM Studio 代理域名指定到高速 CF 节点（避免默认绕道法兰克福）
 # 注意：hf-mirror.com 和 cas-server.xethub.hf-mirror.com 不在 Cloudflare 上，切勿指定 CF IP
 cas-bridge.xethub.hf-mirror.com = 104.19.240.93
 cdn-lfs.hf-mirror.com = 104.19.240.93
 cdn-lfs-us-1.hf-mirror.com = 104.19.240.93
 cdn-lfs-eu-1.hf-mirror.com = 104.19.240.93
+search.lmstudio.ai = 104.19.240.93
 
 [Rewrite]
 # 主站与 API 重定向
@@ -35,10 +37,5 @@ request if ${mode} == "307" && ${url} ~= /^https?:\/\/(cas-bridge\.xethub|cas-se
 request if ${mode} == "replace" && ${url} ~= /^https?:\/\/(cas-bridge\.xethub|cas-server\.xethub|cdn-lfs(?:-(?:us|eu)-1)?)\.(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i as sub then url.replace("https://${sub.1}.hf-mirror.com")
 request if ${mode} == "302" && ${url} ~= /^https?:\/\/(cas-bridge\.xethub|cas-server\.xethub|cdn-lfs(?:-(?:us|eu)-1)?)\.(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i as sub then redirect(302, "https://${sub.1}.hf-mirror.com")
 
-# LM Studio 内置 Hugging Face 代理重定向（无论开关是否开启均自动走镜像）
-request if ${mode} == "307" && ${url} ~= /^https?:\/\/search\.lmstudio\.ai\/v1\/hf-proxy(?=\/|\?|$)/i then redirect(307, "${mirror}")
-request if ${mode} == "replace" && ${url} ~= /^https?:\/\/search\.lmstudio\.ai\/v1\/hf-proxy(?=\/|\?|$)/i then url.replace("${mirror}")
-request if ${mode} == "302" && ${url} ~= /^https?:\/\/search\.lmstudio\.ai\/v1\/hf-proxy(?=\/|\?|$)/i then redirect(302, "${mirror}")
-
 [Mitm]
-hostname = huggingface.co, www.huggingface.co, hf.co, www.hf.co, cas-bridge.xethub.hf.co, cas-server.xethub.hf.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, cdn-lfs-eu-1.hf.co, cdn-lfs.huggingface.co, cdn-lfs-us-1.huggingface.co, cdn-lfs-eu-1.huggingface.co, search.lmstudio.ai
+hostname = huggingface.co, www.huggingface.co, hf.co, www.hf.co, cas-bridge.xethub.hf.co, cas-server.xethub.hf.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, cdn-lfs-eu-1.hf.co, cdn-lfs.huggingface.co, cdn-lfs-us-1.huggingface.co, cdn-lfs-eu-1.huggingface.co

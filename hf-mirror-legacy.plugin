@@ -1,5 +1,5 @@
 #!name = HuggingFace 镜像加速 (hf-mirror Legacy)
-#!desc = 兼容 Loon 3.5.1 以下版本：将 huggingface.co / hf.co 及 XetHub/LFS 存储节点 307 重定向至 *.hf-mirror.com，并使 *.hf-mirror.com 走直连。需在 Loon 中开启 MitM。
+#!desc = 兼容 Loon 3.5.1 以下版本：将 huggingface.co / hf.co 及 XetHub/LFS 存储节点 307 重定向至 *.hf-mirror.com，通过 [Host] 优选 CF IP 直连加速。
 #!author = Jimus26
 #!homepage = https://github.com/Jimus26/loon-hf-mirror
 #!icon = https://hf-mirror.com/front/assets/huggingface_logo-noborder.svg
@@ -8,17 +8,18 @@
 
 [Rule]
 DOMAIN-SUFFIX, hf-mirror.com, DIRECT
+DOMAIN, search.lmstudio.ai, DIRECT
 
 [Host]
 cas-bridge.xethub.hf-mirror.com = 104.19.240.93
 cdn-lfs.hf-mirror.com = 104.19.240.93
 cdn-lfs-us-1.hf-mirror.com = 104.19.240.93
 cdn-lfs-eu-1.hf-mirror.com = 104.19.240.93
+search.lmstudio.ai = 104.19.240.93
 
 [Rewrite]
 ^https?:\/\/(?:www\.)?(?:huggingface\.co|hf\.co)(?=\/|\?|$) 307 https://hf-mirror.com
 ^https?:\/\/(cas-bridge\.xethub|cas-server\.xethub|cdn-lfs(?:-(?:us|eu)-1)?)\.(?:huggingface\.co|hf\.co)(?=\/|\?|$) 307 https://$1.hf-mirror.com
-^https?:\/\/search\.lmstudio\.ai\/v1\/hf-proxy(?=\/|\?|$) 307 https://hf-mirror.com
 
 [Mitm]
-hostname = huggingface.co, www.huggingface.co, hf.co, www.hf.co, cas-bridge.xethub.hf.co, cas-server.xethub.hf.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, cdn-lfs-eu-1.hf.co, cdn-lfs.huggingface.co, cdn-lfs-us-1.huggingface.co, cdn-lfs-eu-1.huggingface.co, search.lmstudio.ai
+hostname = huggingface.co, www.huggingface.co, hf.co, www.hf.co, cas-bridge.xethub.hf.co, cas-server.xethub.hf.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, cdn-lfs-eu-1.hf.co, cdn-lfs.huggingface.co, cdn-lfs-us-1.huggingface.co, cdn-lfs-eu-1.huggingface.co
