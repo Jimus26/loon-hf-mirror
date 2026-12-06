@@ -31,6 +31,18 @@
 2. 在 Loon 的 **插件** 页面点击右上角 `+`，粘贴上方远程安装 URL 下载安装。
 3. 如遇私有模型需要携带 `HF_TOKEN`（`Authorization` Header），可在插件参数中将 **重定向模式** 切换为 `replace`。
 
+## 命令行断点续传下载脚本（`hf-download.py`）
+
+针对代理环境下 `huggingface_hub` / `httpx` 多线程断流问题，仓库附带了一个基于 `curl --http2 -C -` 的断点续传下载脚本：
+
+```bash
+# 可选：设置个人 Hugging Face Token 避免公共 IP 限流
+export HF_TOKEN=hf_xxx
+
+# 下载任意模型仓库（第 2 个参数可选，默认保存到 ~/.mtplx/models/<repo>）
+./hf-download.py 用户名/模型仓库名 [保存目录]
+```
+
 ## 本地测试（TDD）
 
 需要 Node.js 18+（无第三方依赖）：
