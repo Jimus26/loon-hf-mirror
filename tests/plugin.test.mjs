@@ -205,6 +205,7 @@ test('hf-mirror.lpx (Loon 3.5.1+ v2 plugin)', async (t) => {
       'cdn-lfs.huggingface.co',
       'cdn-lfs-us-1.huggingface.co',
       'cdn-lfs-eu-1.huggingface.co',
+      'search.lmstudio.ai',
     ];
     for (const requiredHost of requiredHosts) {
       assert.ok(hosts.includes(requiredHost), `Missing ${requiredHost} in [Mitm] hostname`);
@@ -307,6 +308,22 @@ test('hf-mirror.lpx (Loon 3.5.1+ v2 plugin)', async (t) => {
         assert.equal(res.matched, true, `mode=${mode} should match ${input}`);
         assert.equal(res.url, expected);
       }
+    }
+  });
+
+  await t.test('redirects LM Studio hf-proxy URLs without affecting LM Studio search API', () => {
+    const input = 'https://search.lmstudio.ai/v1/hf-proxy/Qwen/Qwen2.5-7B-Instruct/resolve/main/model.safetensors';
+    const expected = 'https://hf-mirror.com/Qwen/Qwen2.5-7B-Instruct/resolve/main/model.safetensors';
+    for (const mode of ['307', '302', 'replace']) {
+      const res = evaluateRewriteV2(sections.Rewrite, { url: input, mode });
+      assert.equal(res.matched, true, `mode=${mode} should match LM Studio hf-proxy`);
+      assert.equal(res.url, expected);
+    }
+
+    const searchApi = 'https://search.lmstudio.ai/v1/search?q=qwen';
+    for (const mode of ['307', '302', 'replace']) {
+      const res = evaluateRewriteV2(sections.Rewrite, { url: searchApi, mode });
+      assert.equal(res.matched, false, `mode=${mode} must NOT match LM Studio search API`);
     }
   });
 

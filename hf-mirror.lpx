@@ -35,5 +35,10 @@ request if ${mode} == "307" && ${url} ~= /^https?:\/\/(cas-bridge\.xethub|cas-se
 request if ${mode} == "replace" && ${url} ~= /^https?:\/\/(cas-bridge\.xethub|cas-server\.xethub|cdn-lfs(?:-(?:us|eu)-1)?)\.(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i as sub then url.replace("https://${sub.1}.hf-mirror.com")
 request if ${mode} == "302" && ${url} ~= /^https?:\/\/(cas-bridge\.xethub|cas-server\.xethub|cdn-lfs(?:-(?:us|eu)-1)?)\.(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i as sub then redirect(302, "https://${sub.1}.hf-mirror.com")
 
+# LM Studio 内置 Hugging Face 代理重定向（无论开关是否开启均自动走镜像）
+request if ${mode} == "307" && ${url} ~= /^https?:\/\/search\.lmstudio\.ai\/v1\/hf-proxy(?=\/|\?|$)/i then redirect(307, "${mirror}")
+request if ${mode} == "replace" && ${url} ~= /^https?:\/\/search\.lmstudio\.ai\/v1\/hf-proxy(?=\/|\?|$)/i then url.replace("${mirror}")
+request if ${mode} == "302" && ${url} ~= /^https?:\/\/search\.lmstudio\.ai\/v1\/hf-proxy(?=\/|\?|$)/i then redirect(302, "${mirror}")
+
 [Mitm]
-hostname = huggingface.co, www.huggingface.co, hf.co, www.hf.co, cas-bridge.xethub.hf.co, cas-server.xethub.hf.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, cdn-lfs-eu-1.hf.co, cdn-lfs.huggingface.co, cdn-lfs-us-1.huggingface.co, cdn-lfs-eu-1.huggingface.co
+hostname = huggingface.co, www.huggingface.co, hf.co, www.hf.co, cas-bridge.xethub.hf.co, cas-server.xethub.hf.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, cdn-lfs-eu-1.hf.co, cdn-lfs.huggingface.co, cdn-lfs-us-1.huggingface.co, cdn-lfs-eu-1.huggingface.co, search.lmstudio.ai
