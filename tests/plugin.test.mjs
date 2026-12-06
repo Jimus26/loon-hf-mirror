@@ -52,26 +52,34 @@ function parseLoonPlugin(content) {
 
 /**
  * Simulate Loon Rewrite v2 evaluation for request rules of the form:
- *   request if ${mode} == "<mode>" && ${url} ~= /<pattern>/<flags> then <action>
+ *   request if ${mode} == "<mode>" && ${url} ~= /<pattern>/<flags> [as <cap>] then <action>
  * Per Loon official docs (nsloon.app/docs/Rewrite/rewrite_v2):
  *   redirect() and url.replace() replace ONLY the substring matched by the URL regex,
  *   preserving the unmatched remainder of the URL.
+ *   Capture groups via `as <name>` are referenced as `${<name>.1}`, `${<name>.2}`, etc.
  */
 function evaluateRewriteV2(rules, { url, mode = '307', mirror = 'https://hf-mirror.com' }) {
   for (const rule of rules) {
     const m = rule.match(
-      /^request\s+if\s+\$\{mode\}\s*==\s*"([^"]+)"\s*&&\s*\$\{url\}\s*~=\s*\/(.+)\/([ims]*)\s+then\s+(redirect\((302|307),\s*"([^"]+)"\)|url\.replace\("([^"]+)"\))$/
+      /^request\s+if\s+\$\{mode\}\s*==\s*"([^"]+)"\s*&&\s*\$\{url\}\s*~=\s*\/(.+)\/([ims]*)(?:\s+as\s+([a-zA-Z_][a-zA-Z0-9_]*))?\s+then\s+(redirect\((302|307),\s*"([^"]+)"\)|url\.replace\("([^"]+)"\))$/
     );
     assert.ok(m, `Invalid Loon Rewrite v2 rule syntax: ${rule}`);
 
-    const [, ruleMode, pattern, flags, , redirectStatus, redirectTpl, replaceTpl] = m;
+    const [, ruleMode, pattern, flags, capName, , redirectStatus, redirectTpl, replaceTpl] = m;
     if (ruleMode !== mode) continue;
 
     const regex = new RegExp(pattern, flags);
-    if (!regex.test(url)) continue;
+    const match = url.match(regex);
+    if (!match) continue;
 
     const template = redirectTpl ?? replaceTpl;
-    const replacement = template.replace(/\$\{mirror\}/g, mirror);
+    let replacement = template.replace(/\$\{mirror\}/g, mirror);
+    if (capName) {
+      replacement = replacement.replace(
+        new RegExp(`\\$\\{${capName}\\.(\\d+)\\}`, 'g'),
+        (_, idx) => match[Number(idx)] ?? ''
+      );
+    }
     const rewrittenUrl = url.replace(regex, replacement);
 
     return {
@@ -151,7 +159,7 @@ test('hf-mirror.lpx (Loon 3.5.1+ v2 plugin)', async (t) => {
     );
   });
 
-  await t.test('configures [Mitm] only for main HF domains (no wildcard CDN MitM)', () => {
+  await t.test('configures [Mitm] for HF main & mirrorable storage domains (never hf-mirror)', () => {
     const hostnameLine = sections.Mitm.find((l) => l.startsWith('hostname'));
     assert.ok(hostnameLine, 'Missing hostname in [Mitm]');
     const hosts = hostnameLine
@@ -159,12 +167,27 @@ test('hf-mirror.lpx (Loon 3.5.1+ v2 plugin)', async (t) => {
       .split(',')
       .map((h) => h.trim());
 
-    for (const requiredHost of ['huggingface.co', 'www.huggingface.co', 'hf.co', 'www.hf.co']) {
+    const requiredHosts = [
+      'huggingface.co',
+      'www.huggingface.co',
+      'hf.co',
+      'www.hf.co',
+      'cas-bridge.xethub.hf.co',
+      'cas-server.xethub.hf.co',
+      'cdn-lfs.hf.co',
+      'cdn-lfs-us-1.hf.co',
+      'cdn-lfs-eu-1.hf.co',
+      'cdn-lfs.huggingface.co',
+      'cdn-lfs-us-1.huggingface.co',
+      'cdn-lfs-eu-1.huggingface.co',
+    ];
+    for (const requiredHost of requiredHosts) {
       assert.ok(hosts.includes(requiredHost), `Missing ${requiredHost} in [Mitm] hostname`);
     }
-    assert.ok(!hosts.includes('*.hf.co'), 'Must not MitM *.hf.co (breaks/slows XetHub/LFS downloads)');
-    assert.ok(!hosts.includes('*.huggingface.co'), 'Must not MitM *.huggingface.co');
+    assert.ok(!hosts.includes('*.hf.co'), 'Must not wildcard MitM *.hf.co');
+    assert.ok(!hosts.includes('*.huggingface.co'), 'Must not wildcard MitM *.huggingface.co');
     assert.ok(!hosts.includes('hf-mirror.com'), 'Must not MitM hf-mirror.com');
+    assert.ok(!hosts.includes('*.hf-mirror.com'), 'Must not MitM *.hf-mirror.com');
   });
 
   await t.test('rewrites huggingface.co and hf.co URLs across all modes', () => {
@@ -229,12 +252,45 @@ test('hf-mirror.lpx (Loon 3.5.1+ v2 plugin)', async (t) => {
     assert.equal(res.url, 'https://custom-hf.example.com/gpt2/resolve/main/config.json');
   });
 
-  await t.test('does not match mirror, signed CDN subdomains, or lookalike domains', () => {
+  await t.test('redirects XetHub and LFS CDN storage domains to *.hf-mirror.com', () => {
+    const storageCases = [
+      [
+        'https://cas-bridge.xethub.hf.co/xet-bridge-us/6b12dabab/hash123?Expires=1796564027&Signature=abc%3D',
+        'https://cas-bridge.xethub.hf-mirror.com/xet-bridge-us/6b12dabab/hash123?Expires=1796564027&Signature=abc%3D',
+      ],
+      [
+        'https://cas-server.xethub.hf.co/reconstructions/abc123',
+        'https://cas-server.xethub.hf-mirror.com/reconstructions/abc123',
+      ],
+      [
+        'https://cdn-lfs.hf.co/repos/aa/bb/blob?Signature=xyz',
+        'https://cdn-lfs.hf-mirror.com/repos/aa/bb/blob?Signature=xyz',
+      ],
+      [
+        'https://cdn-lfs-us-1.hf.co/repos/aa/bb/blob',
+        'https://cdn-lfs-us-1.hf-mirror.com/repos/aa/bb/blob',
+      ],
+      [
+        'https://cdn-lfs-eu-1.huggingface.co/repos/aa/bb/blob',
+        'https://cdn-lfs-eu-1.hf-mirror.com/repos/aa/bb/blob',
+      ],
+    ];
+
+    for (const [input, expected] of storageCases) {
+      for (const mode of ['307', '302', 'replace']) {
+        const res = evaluateRewriteV2(sections.Rewrite, { url: input, mode });
+        assert.equal(res.matched, true, `mode=${mode} should match ${input}`);
+        assert.equal(res.url, expected);
+      }
+    }
+  });
+
+  await t.test('does not match mirror domains, unknown subdomains, or lookalike domains', () => {
     const nonMatching = [
       'https://hf-mirror.com/gpt2/resolve/main/config.json',
-      'https://cas-bridge.xethub.hf.co/xet-bridge-us/signed-file',
-      'https://cdn-lfs.hf.co/repos/signed-blob',
-      'https://cdn-lfs-us-1.huggingface.co/repos/signed-blob',
+      'https://cas-bridge.xethub.hf-mirror.com/xet-bridge-us/signed-file',
+      'https://cdn-lfs-us-1.hf-mirror.com/repos/signed-blob',
+      'https://unknown.hf.co/foo',
       'https://hf.co.evil.com/phishing',
       'https://huggingface.co.evil.com/phishing',
       'https://github.com/huggingface/transformers',
@@ -259,11 +315,15 @@ test('hf-mirror-legacy.plugin (Loon < 3.5.1 classic compatibility)', async (t) =
     assert.ok(meta.desc);
     assert.ok(meta.author);
     assert.ok(sections.Rule.some((r) => /^DOMAIN-SUFFIX,\s*hf-mirror\.com,\s*DIRECT$/.test(r)));
-    assert.ok(sections.Mitm.some((l) => l.includes('huggingface.co') && l.includes('hf.co')));
-    assert.ok(sections.Rewrite && sections.Rewrite.length > 0);
+    assert.ok(
+      sections.Mitm.some(
+        (l) => l.includes('huggingface.co') && l.includes('hf.co') && l.includes('cas-bridge.xethub.hf.co')
+      )
+    );
+    assert.ok(sections.Rewrite && sections.Rewrite.length >= 2);
   });
 
-  await t.test('redirects huggingface.co and hf.co via 307 and ignores unsafe URLs', () => {
+  await t.test('redirects main & storage HF domains via 307 and ignores unsafe URLs', () => {
     const res1 = evaluateRewriteLegacy(
       sections.Rewrite,
       'https://hf.co/gpt2/resolve/main/config.json'
@@ -279,15 +339,20 @@ test('hf-mirror-legacy.plugin (Loon < 3.5.1 classic compatibility)', async (t) =
     assert.equal(res2.matched, true);
     assert.equal(res2.url, 'https://hf-mirror.com/meta-llama/Llama-3-8B?download=true');
 
-    const resSafe = evaluateRewriteLegacy(
+    const resXet = evaluateRewriteLegacy(
       sections.Rewrite,
-      'https://cas-bridge.xethub.hf.co/xet-bridge-us/signed-file'
+      'https://cas-bridge.xethub.hf.co/xet-bridge-us/signed-file?Expires=123'
     );
-    assert.equal(resSafe.matched, false);
+    assert.equal(resXet.matched, true);
+    assert.equal(resXet.action, '307');
+    assert.equal(
+      resXet.url,
+      'https://cas-bridge.xethub.hf-mirror.com/xet-bridge-us/signed-file?Expires=123'
+    );
 
     const resLoop = evaluateRewriteLegacy(
       sections.Rewrite,
-      'https://hf-mirror.com/gpt2/resolve/main/config.json'
+      'https://cas-bridge.xethub.hf-mirror.com/xet-bridge-us/signed-file'
     );
     assert.equal(resLoop.matched, false);
   });

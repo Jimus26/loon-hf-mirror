@@ -1,5 +1,5 @@
 #!name = HuggingFace 镜像加速 (hf-mirror)
-#!desc = 将 huggingface.co / hf.co 请求自动重定向至 hf-mirror.com 镜像站，并使 hf-mirror.com 走直连以加速模型下载。需在 Loon 中开启 MitM。
+#!desc = 将 huggingface.co / hf.co 及其 XetHub/LFS 下载节点重定向至 hf-mirror.com 镜像站，并使 *.hf-mirror.com 走直连以加速模型下载。需在 Loon 中开启 MitM。
 #!author = Jimus26
 #!homepage = https://github.com/Jimus26/loon-hf-mirror
 #!icon = https://hf-mirror.com/front/assets/huggingface_logo-noborder.svg
@@ -17,9 +17,15 @@ mirror = input, "https://hf-mirror.com", type=string, tag=镜像地址, desc=自
 DOMAIN-SUFFIX, hf-mirror.com, DIRECT
 
 [Rewrite]
+# 主站与 API 重定向
 request if ${mode} == "307" && ${url} ~= /^https?:\/\/(?:www\.)?(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i then redirect(307, "${mirror}")
 request if ${mode} == "replace" && ${url} ~= /^https?:\/\/(?:www\.)?(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i then url.replace("${mirror}")
 request if ${mode} == "302" && ${url} ~= /^https?:\/\/(?:www\.)?(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i then redirect(302, "${mirror}")
 
+# XetHub / LFS 大文件存储节点重定向到 hf-mirror 镜像反代节点（避免回落到 hf.co）
+request if ${mode} == "307" && ${url} ~= /^https?:\/\/(cas-bridge\.xethub|cas-server\.xethub|cdn-lfs(?:-(?:us|eu)-1)?)\.(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i as sub then redirect(307, "https://${sub.1}.hf-mirror.com")
+request if ${mode} == "replace" && ${url} ~= /^https?:\/\/(cas-bridge\.xethub|cas-server\.xethub|cdn-lfs(?:-(?:us|eu)-1)?)\.(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i as sub then url.replace("https://${sub.1}.hf-mirror.com")
+request if ${mode} == "302" && ${url} ~= /^https?:\/\/(cas-bridge\.xethub|cas-server\.xethub|cdn-lfs(?:-(?:us|eu)-1)?)\.(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i as sub then redirect(302, "https://${sub.1}.hf-mirror.com")
+
 [Mitm]
-hostname = huggingface.co, www.huggingface.co, hf.co, www.hf.co
+hostname = huggingface.co, www.huggingface.co, hf.co, www.hf.co, cas-bridge.xethub.hf.co, cas-server.xethub.hf.co, cdn-lfs.hf.co, cdn-lfs-us-1.hf.co, cdn-lfs-eu-1.hf.co, cdn-lfs.huggingface.co, cdn-lfs-us-1.huggingface.co, cdn-lfs-eu-1.huggingface.co

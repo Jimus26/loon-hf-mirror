@@ -20,7 +20,8 @@
 - **支持插件参数自定义（`[Argument]`）**：
   - `mode`：支持 `307`（默认，严格保留 GET/HEAD/POST 方法）、`replace`（透明 URL 替换，适合需保留跨域名 `Authorization` 请求头的私有仓库场景）、`302`（临时重定向）。
   - `mirror`：自定义镜像地址，默认 `https://hf-mirror.com`。
-- **精准 MitM 范围**：仅对 `huggingface.co`、`www.huggingface.co`、`hf.co`、`www.hf.co` 启用 MitM，不解密 `*.hf.co` / `hf-mirror.com`，避免破坏 XetHub/LFS 签名链接或造成大文件解密性能损耗。
+- **覆盖 XetHub / LFS 大文件存储节点**：将 `cas-bridge.xethub.hf.co`、`cas-server.xethub.hf.co`、`cdn-lfs*.hf.co`、`cdn-lfs*.huggingface.co` 一并重定向到对应的 `*.hf-mirror.com` 镜像反代节点，避免下载权重时回落到官方 `hf.co`。
+- **零大文件 MitM 损耗**：仅对源站及源存储域名做一次 307 跳转，不对 `*.hf-mirror.com` 开启 MitM，实际 GB 级模型数据流全部直连且无解密开销。
 
 ## 使用方法
 
