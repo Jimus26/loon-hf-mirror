@@ -1,0 +1,25 @@
+#!name = HuggingFace 镜像加速 (hf-mirror)
+#!desc = 将 huggingface.co / hf.co 请求自动重定向至 hf-mirror.com 镜像站，并使 hf-mirror.com 走直连以加速模型下载。需在 Loon 中开启 MitM。
+#!author = Jimus26
+#!homepage = https://github.com/Jimus26/loon-hf-mirror
+#!icon = https://hf-mirror.com/front/assets/huggingface_logo-noborder.svg
+#!system = iOS,iPadOS,tvOS,macOS
+#!loon_version = 3.5.1(978)
+#!date = 2026-12-06
+#!tag = AI,加速,镜像
+#!type = normal
+
+[Argument]
+mode = select, "307", "replace", "302", type=string, tag=重定向模式, desc=307: 严格保留请求方法重定向(推荐) / replace: 透明替换URL / 302: 临时重定向
+mirror = input, "https://hf-mirror.com", type=string, tag=镜像地址, desc=自定义 Hugging Face 镜像地址（请勿以 / 结尾）
+
+[Rule]
+DOMAIN-SUFFIX, hf-mirror.com, DIRECT
+
+[Rewrite]
+request if ${mode} == "307" && ${url} ~= /^https?:\/\/(?:www\.)?(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i then redirect(307, "${mirror}")
+request if ${mode} == "replace" && ${url} ~= /^https?:\/\/(?:www\.)?(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i then url.replace("${mirror}")
+request if ${mode} == "302" && ${url} ~= /^https?:\/\/(?:www\.)?(?:huggingface\.co|hf\.co)(?=\/|\?|$)/i then redirect(302, "${mirror}")
+
+[Mitm]
+hostname = huggingface.co, www.huggingface.co, hf.co, www.hf.co
